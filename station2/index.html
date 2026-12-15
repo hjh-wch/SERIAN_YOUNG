@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>UNKNOWN 你以为你记得</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #14213d;
+    --muted: #5c6b85;
+    --line: #c9d1de;
+    --btn: #ffffff;
+    --accent: #2f5bff;
+    --done: #d5dcea;
+    --ans-bg: #14213d;
+    --ans-ink: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    padding: 20px 16px 40px;
+  }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .hint { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+  [hidden] { display: none !important; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* 目录 */
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(10, 1fr); } }
+  .num {
+    font: inherit; font-size: 1.15rem; font-weight: 600;
+    padding: 14px 0;
+    background: var(--btn); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .num:hover { border-color: var(--accent); }
+  .num.done { background: var(--done); color: var(--muted); }
+  .reset {
+    margin-top: 22px; font: inherit; font-size: .85rem; color: var(--muted);
+    background: none; border: none; text-decoration: underline; cursor: pointer; padding: 4px 0;
+  }
+
+  /* 通用按钮 */
+  .back {
+    font: inherit; font-size: 1rem; font-weight: 600;
+    padding: 10px 18px;
+    background: var(--btn); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .primary {
+    font: inherit; font-size: 1.25rem; font-weight: 600;
+    padding: 16px 32px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 10px; cursor: pointer;
+  }
+
+  /* 看图页 */
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .count { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .track { height: 8px; background: var(--done); border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
+  #fill { height: 100%; width: 100%; background: var(--accent); }
+  .stage {
+    height: calc(100vh - 150px);
+    height: calc(100dvh - 150px);
+    min-height: 240px;
+    background: var(--ink);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .fallback { color: #aab6d3; padding: 24px; text-align: center; font-size: 1.1rem; line-height: 1.6; }
+  .timeup { text-align: center; padding: 64px 0; }
+  .timeup p { font-size: 1.5rem; font-weight: 600; margin: 0 0 28px; }
+
+  /* 全屏原图 */
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    background: rgba(20, 33, 61, .97);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px; gap: 12px;
+  }
+  .overlay .back { align-self: flex-end; }
+  .overlay img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; }
+
+  /* 题目页 */
+  .qa-title { font-size: 1.3rem; margin: 22px 0 18px; }
+  .qa-item { margin: 0 0 22px; }
+  .qa-no { color: var(--muted); font-size: .95rem; margin: 0 0 6px; }
+  .qa-q { font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 600; line-height: 1.5; margin: 0 0 10px; white-space: pre-wrap; }
+  .qa-a {
+    background: var(--ans-bg); color: var(--ans-ink);
+    border-radius: 8px; padding: 12px 16px;
+    font-size: clamp(1.2rem, 3.4vw, 1.6rem); font-weight: 600; line-height: 1.5;
+    margin: 0; white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- 页面一：目录 -->
+  <section id="menu">
+    <h1>UNKNOWN 你以为你记得</h1>
+    <p class="hint">营员选号码后，点开会图片会显示 15 秒 要营员尽量的记</p>
+    <div class="grid" id="grid"></div>
+    <button class="reset" id="reset" type="button">清除已用号码标记</button>
+  </section>
+
+  <!-- 页面二：看图倒计时（给挑战者看） -->
+  <section id="view" hidden>
+    <div class="topbar">
+      <button class="back" id="backView" type="button">返回目录</button>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="track"><div id="fill"></div></div>
+    <div class="stage" id="stage">
+      <img id="pic" alt="">
+      <div class="fallback" id="fallback" hidden></div>
+    </div>
+    <div class="timeup" id="timeup" hidden>
+      <p>时间到，图片已收起</p>
+      <button class="primary" id="showQA" type="button">显示题目与答案</button>
+    </div>
+  </section>
+
+  <!-- 页面三：5 道题与答案（只给站长看） -->
+  <section id="qa" hidden>
+    <div class="topbar">
+      <button class="back" id="backQA" type="button">返回目录</button>
+      <button class="back" id="viewPic" type="button">查看原图</button>
+    </div>
+    <h2 class="qa-title" id="qaTitle"></h2>
+    <div id="qaList"></div>
+  </section>
+
+</main>
+
+<!-- 全屏查看原图（供核对答案、解决争议） -->
+<div class="overlay" id="overlay" hidden>
+  <button class="back" id="closePic" type="button">关闭</button>
+  <img id="bigPic" alt="">
+  <p class="fallback" id="bigFallback" hidden></p>
+</div>
+
+<script>
+/* ========== 设置与题库：在这里修改 ==========
+   DURATION：看图时间（秒）。TOTAL：号码总数。
+   图片：默认读取与本文件同目录下 images（或 IMAGES）文件夹里的 1.jpeg、2.jpeg ……（.jpg、.png 也可以）。
+         如果某张图的文件名或格式不同，在 DATA 里给那一号写 img: "images/xxx.png"。
+   题目：DATA 里每个号码对应 5 道题，格式 { q: "题目", a: "答案" }。
+         没写的号码会显示“（待填写）”。 */
+const DURATION = 15;
+const TOTAL = 10;
+const FOLDERS = ["img", "IMG"];
+const EXTS = ["jpeg", "jpg", "JPEG", "JPG", "png"];
+function candidates(n) {
+  if (DATA[n] && DATA[n].img) return [DATA[n].img];
+  const list = [];
+  EXTS.forEach(e => FOLDERS.forEach(f => list.push(f + "/" + n + "." + e)));
+  return list;
+}
+function loadImage(el, n, onFail) {
+  const list = candidates(n);
+  let i = 0;
+  el.onerror = () => {
+    i++;
+    if (i < list.length) el.src = list[i];
+    else onFail(list[0]);
+  };
+  el.src = list[0];
+}
+
+const DATA = {
+  1: {
+    qa: [
+      { q: "计算机里有几个黄色的按钮？", a: "1个" },
+      { q: "图中的滑鼠是有线还是无线的？", a: "无线的" },
+      { q: "多肉的花盆是什么颜色的？", a: "白色的" },
+      { q: "计算机的左边放着什么？", a: "StickyNote Pad" },
+      { q: "笔筒里的几支笔，是什么颜色？", a: "3支，红黄绿" },
+    ],
+  },
+  2: {
+    qa: [
+      { q: "橙汁的瓶盖是什么颜色？", a: "白色的" },
+      { q: "牛排的右边是什么？", a: "面包" },
+      { q: "收据上面的总数是多少？", a: "175" },
+      { q: "盒子里有几个TOMATO？", a: "6个" },
+      { q: "鸡蛋的左边是什么？", a: "西兰花" },
+    ],
+  },
+  3: {
+    qa: [
+      { q: "收银员有没有戴手表？", a: "没有" },
+      { q: "COCONUT果汁的瓶盖是什么颜色的？", a: "绿色" },
+      { q: "粉色毛巾的左边是什么颜色的毛巾？", a: "绿色" },
+      { q: "盒中的水果有几颗？", a: "4颗" },
+      { q: "薯片下方的物品是什么？", a: "纸" },
+    ],
+  },
+  4: {
+    qa: [
+      { q: "包包上的图案是什么？", a: "猫和蝴蝶" },
+      { q: "盆栽的花盆是什么颜色？", a: "白色" },
+      { q: "闹钟上的时间是几点？", a: "19:27" },
+      { q: "地毯的拖鞋是什么颜色的？", a: "BROWN" },
+      { q: "红色帽子的左边是什么？", a: "一把伞" },
+    ],
+  },
+  5: {
+    qa: [
+      { q: "入口的开门是开向哪一边？", a: "左边" },
+      { q: "所有两边的卧室，哪一个更大？", a: "左边" },
+      { q: "卫生间的门离哪一个卧室更近？", a: "左边的" },
+      { q: "阳台的地面是什么颜色的？", a: "灰色" },
+      { q: "客厅多大？", a: "37m²" },
+    ],
+  },
+  6: {
+    qa: [
+      { q: "巧克力的甜甜圈有几个？", a: "5个" },
+      { q: "牛皮纸纸盘里装的什么食物？", a: "没有东西" },
+      { q: "最大的盘子是什么颜色？", a: "白色" },
+      { q: "画面最左下角的食物是什么？", a: "瑞士卷" },
+      { q: "有几份饮料？", a: "9份" },
+    ],
+  },
+  7: {
+    qa: [
+      { q: "篮子里有几个青椒？", a: "1个" },
+      { q: "上面第一排的第二个篮子是什么？", a: "香蕉" },
+      { q: "苹果上面放的价格多少钱？", a: "8.9" },
+      { q: "几颗橙子放在篮子？", a: "6颗" },
+      { q: "香蕉上面放的价格是多少？", a: "8.9" },
+    ],
+  },
+  8: {
+    qa: [
+      { q: "砧板上的洋葱是在左边还是右边？", a: "右边" },
+      { q: "最小的盘子里放的是什么？", a: "番茄" },
+      { q: "锅盖的提手是什么颜色？", a: "金色" },
+      { q: "番茄和玉米中间有什么？", a: "鸡蛋" },
+      { q: "图中的红辣椒有几个？", a: "1个" },
+    ],
+  },
+  9: {
+    qa: [
+      { q: "图中的饭团是什么形状的？", a: "四方形" },
+      { q: "茶叶蛋的碗里有汤汁吗？", a: "有的" },
+      { q: "有几颗丸子？", a: "6颗" },
+      { q: "苹果的左边是什么？", a: "玉米" },
+      { q: "纸杯插着的吸管什么颜色？", a: "没有吸管" },
+    ],
+  },
+  10: {
+    qa: [
+      { q: "四个回形针从左到右，是什么颜色顺序？", a: "蓝，黄，红，绿" },
+      { q: "钥匙压在什么颜色的物品上？", a: "红色的笔记本" },
+      { q: "红色铅笔的笔尖朝向画面的哪一边？", a: "左边" },
+      { q: "便签上的4个数字？", a: "6418" },
+      { q: "咖啡的左边是什么？", a: "手表" },
+    ],
+  },
+  // 11: { qa: [ { q: "", a: "" }, ... 共 5 题 ] },
+};
+/* ============================================== */
+
+const $ = id => document.getElementById(id);
+const KEY = "station2-done-v1";
+let done = new Set();
+let timer = null;
+let current = 0;
+
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+function saveDone() { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) {} }
+
+function show(id) {
+  ["menu", "view", "qa"].forEach(s => { $(s).hidden = (s !== id); });
+  window.scrollTo(0, 0);
+}
+
+function buildGrid() {
+  const grid = $("grid");
+  grid.textContent = "";
+  for (let n = 1; n <= TOTAL; n++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "num" + (done.has(n) ? " done" : "");
+    b.textContent = n;
+    b.addEventListener("click", () => startView(n));
+    grid.appendChild(b);
+  }
+}
+
+function startView(n) {
+  current = n;
+  done.add(n);
+  saveDone();
+  show("view");
+
+  const pic = $("pic");
+  const fb = $("fallback");
+  fb.hidden = true;
+  pic.hidden = false;
+  loadImage(pic, n, first => {
+    pic.hidden = true;
+    fb.hidden = false;
+    fb.textContent = "找不到图片（如 " + first + "）\n请确认文件名和位置。倒计时仍在进行。";
+    fb.style.whiteSpace = "pre-wrap";
+  });
+
+  $("stage").hidden = false;
+  $("timeup").hidden = true;
+
+  const t0 = Date.now();
+  clearInterval(timer);
+  function tick() {
+    const left = Math.max(0, DURATION - (Date.now() - t0) / 1000);
+    $("count").textContent = Math.ceil(left) + " 秒";
+    $("fill").style.width = (left / DURATION * 100) + "%";
+    if (left <= 0) { clearInterval(timer); endView(); }
+  }
+  tick();
+  timer = setInterval(tick, 100);
+}
+
+function endView() {
+  $("pic").onerror = null;
+  $("pic").removeAttribute("src");   // 收起图片，挑战者不能再看
+  $("stage").hidden = true;
+  $("timeup").hidden = false;
+}
+
+function showQA() {
+  const qa = (DATA[current] && DATA[current].qa) || [];
+  $("qaTitle").textContent = "第 " + current + " 号 · 5 道题";
+  const list = $("qaList");
+  list.textContent = "";
+  for (let i = 0; i < 5; i++) {
+    const item = qa[i] || {};
+    const box = document.createElement("div");
+    box.className = "qa-item";
+    const no = document.createElement("p"); no.className = "qa-no"; no.textContent = "第 " + (i + 1) + " 题";
+    const q = document.createElement("p"); q.className = "qa-q"; q.textContent = item.q || "（待填写）";
+    const a = document.createElement("p"); a.className = "qa-a"; a.textContent = item.a || "（待填写）";
+    box.append(no, q, a);
+    list.appendChild(box);
+  }
+  show("qa");
+}
+
+function toMenu() {
+  clearInterval(timer);
+  closePic();
+  $("pic").onerror = null;
+  $("pic").removeAttribute("src");
+  buildGrid();
+  show("menu");
+}
+
+$("backView").addEventListener("click", toMenu);
+$("backQA").addEventListener("click", toMenu);
+$("showQA").addEventListener("click", showQA);
+
+function openPic() {
+  const big = $("bigPic"), fb = $("bigFallback");
+  fb.hidden = true;
+  big.hidden = false;
+  loadImage(big, current, first => { big.hidden = true; fb.hidden = false; fb.textContent = "找不到图片（如 " + first + "）"; });
+  $("overlay").hidden = false;
+}
+function closePic() {
+  $("overlay").hidden = true;
+  $("bigPic").onerror = null;
+  $("bigPic").removeAttribute("src");
+}
+$("viewPic").addEventListener("click", openPic);
+$("overlay").addEventListener("click", closePic);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePic(); });
+$("reset").addEventListener("click", () => { done.clear(); saveDone(); buildGrid(); });
+
+buildGrid();
+</script>
+</body>
+</html>
