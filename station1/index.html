@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>YOU 听懂站题库</title>
+<style>
+  :root {
+    --bg: #eef1f5;
+    --ink: #14213d;
+    --muted: #5c6b85;
+    --line: #c9d1de;
+    --btn: #ffffff;
+    --accent: #2f5bff;
+    --done: #d5dcea;
+    --ans-bg: #14213d;
+    --ans-ink: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    padding: 20px 16px 40px;
+  }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .hint { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+
+  /* 目录页 */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  @media (min-width: 640px) { .grid { grid-template-columns: repeat(10, 1fr); } }
+  .num {
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    padding: 14px 0;
+    background: var(--btn);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .num:hover { border-color: var(--accent); }
+  .num:focus-visible, .back:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .num.done { background: var(--done); color: var(--muted); }
+  .reset {
+    margin-top: 22px;
+    font: inherit;
+    font-size: .85rem;
+    color: var(--muted);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+
+  /* 题目页 */
+  .back {
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    padding: 10px 18px;
+    background: var(--btn);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .qno { margin: 28px 0 8px; color: var(--muted); font-size: 1rem; }
+  .rule { border-left: 4px solid var(--accent); padding: 2px 0 2px 14px; margin: 0 0 24px; }
+  .rule .label { font-size: .85rem; color: var(--muted); margin: 0 0 2px; }
+  .rule .text { font-size: 1.05rem; line-height: 1.65; color: var(--ink); margin: 0; }
+  .question {
+    font-size: clamp(1.6rem, 4.5vw, 2.4rem);
+    line-height: 1.5;
+    font-weight: 600;
+    margin: 0 0 28px;
+    white-space: pre-wrap;
+  }
+  .answer {
+    background: var(--ans-bg);
+    color: var(--ans-ink);
+    border-radius: 10px;
+    padding: 20px 22px;
+  }
+  .answer .label { font-size: .9rem; color: #aab6d3; margin: 0 0 6px; }
+  .answer .text {
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    line-height: 1.5;
+    font-weight: 600;
+    margin: 0;
+    white-space: pre-wrap;
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- 页面一：目录 -->
+  <section id="menu">
+    <h1>YOU 听懂站题库</h1>
+    <p class="hint">选择营员报的号码</p>
+    <div class="grid" id="grid"></div>
+    <button class="reset" id="reset" type="button">清除已用号码标记</button>
+  </section>
+
+  <!-- 页面二：题目与答案 -->
+  <section id="detail" hidden>
+    <button class="back" id="back" type="button">返回目录</button>
+    <p class="qno" id="qno"></p>
+    <div class="rule" id="ruleBox">
+      <p class="label">提醒</p>
+      <p class="text" id="rule"></p>
+    </div>
+    <p class="question" id="question"></p>
+    <div class="answer">
+      <p class="label">答案</p>
+      <p class="text" id="answer"></p>
+    </div>
+  </section>
+
+</main>
+
+<script>
+/* ========== 题库：在这里修改系列规则、题目和答案 ==========
+   SERIES：每个系列的名称和规则，写一次，同系列的题共用。
+   QUESTIONS：每行一题，t 是所属系列（对应 SERIES 里的名字），第几行就是第几号。
+   TOTAL：目录里显示的号码总数（加题后记得改大）；没填的号码会显示“（待填写）”。 */
+const SERIES = {
+  s1: { name: "系列一：注意力题", rule: "你猜吧　哈哈哈哈　（不可重复念题）" },
+  s2: { name: "系列二：星期推算题", rule: "从“今天”出发，只需回答最终是周几　（可重复）" },
+  s3: { name: "系列三：顺序题", rule: "尽量记得就好 （不可重复念题）" },
+  s4: { name: "系列四：专心听题", rule: "专心听题就好 （不可重复念题）"  },
+  s5: { name: "系列五：人数计算题", rule: "专心听题就好（可重复）" },
+};
+
+const QUESTIONS = [
+  { t: "s4", q: "小明是巴士司机,今年35岁,车开往南天火车站。车上有乘客12人,途中停3站:第一站下4人;第二站上6人下2人;第三站下5人。请问司机几岁?", a: "35岁" },
+  { t: "s5", q: "地铁起始10人。每站下去2人,上来的人数比下去的多1人,共经过5站。最后车上几人?", a: "15人\n（每站净增1人，10+5 = 15）" },
+  { t: "s4", q: "校长说,明天没有不放假的班级。请问哪些班放假?", a: "所有班级都放假" },
+  { t: "s2", q: "明天周五,“昨天的昨天的后天的7天后的大前天的大后天”是周几?", a: "周四（今天是周四，净位移 +7）" },
+  { t: "s5", q: "地铁起初18人。第一站下去一半,再上3人;第二站下4人,上来的人数是下去人数的2倍;第三站下去当前乘客的四分之一。最后车上几人?", a: "12人\n（18−9+3 = 12；12−4+8 = 16；16−4 = 12）" },
+  { t: "s4", q: "小明、小红、小刚三人坐地铁,小明在第一站下车,小红在第二站下车,小刚坐得最久。终点站是博物馆,车上其他乘客共10人,每站都有人上下。请问三人中谁坐得最远?", a: "小刚坐得最远，终点站是博物馆" },
+  { t: "s1", q: "赛跑时你超过了第二名,你现在是第几名?", a: "第二名。你超过的是第二名, 只是取代了他的位置, 没有超过第一名。" },
+  { t: "s3", q: "词串:西瓜、铅笔、狗、帽子、铅笔、星星、杯子\n问:倒数第2个是什么?", a: "星星" },
+  { t: "s4", q: "巴士载着7人开往东边的天鹅湖站。途中停4次:第一次下3人上1人;第二次上5人;第三次下2人;第四次下4人上2人。请问这辆巴士开往哪里?", a: "东边的天鹅湖站" },
+  { t: "s2", q: "今天周四,“10天后的前天的8天前的明天的昨天的大后天”是周几?", a: "周日（净位移 +3）" },
+  { t: "s4", q: "爷爷说奶奶说爸爸说妈妈没说是小明打碎了花瓶。妈妈说过是小明打的吗?", a: "妈妈没说过" },
+  { t: "s5", q: "巴士有司机1人、乘客10人。第一站下3人上5人;第二站上下人数相同,都是4人;第三站下去的人数是第一站下去人数的2倍,上1人。现在车上共几人(含司机)?", a: "8人\n（10−3+5 = 12；12−4+4 = 12；下6上1，12−6+1 = 7，加司机共8人）" },
+  { t: "s4", q: "大哥说二哥说,三哥看到四哥让五哥别告诉六哥,七哥拿了八哥的钱。请问谁拿钱?", a: "七哥拿钱" },
+  { t: "s2", q: "今天周四,“后天的后天的后天的后天的前天的前天的前天的昨天”是周几?", a: "周五（净位移 +1）" },
+  { t: "s5", q: "巴士上有3人,目的地吉普站。途中停3次:第一次下2人;第二次上3人;第三次下1人。请问最后车上有几人?", a: "3人\n（3−2+3−1 = 3人）" },
+  { t: "s2", q: "今天周二,“明天的后天的昨天的大前天的前天的5天后”是周几?", a: "周四（净位移 +2）" },
+  { t: "s5", q: "地铁去动物园,车厢起初0人。第一站上5下0;第二站上3下2;第三站上1下4;第四站上0下3。请问到动物园时车上几人？", a: "0人\n（0+5 = 5，5+3−2 = 6，6+1−4 = 3，3−3 = 0）" },
+  { t: "s1", q: "一根绳子对折, 再对折, 然后从中间剪一刀, 绳子变成几段?", a: "5段。对折两次后是4股绳, 剪一刀剪断4处, 所以是5段。" },
+  { t: "s2", q: "大后天周一,“前天的前天的明天的后天的大后天的昨天的10天前”是周几?", a: "周三（今天是周五，净位移 −9，相当于 −2）" },
+  { t: "s5", q: "巴士起初有6人。第一站下2人上4人;第二站下3人上1人;第三站下5人上7人。现在车上几人?", a: "8人\n（6−2+4 = 8，8−3+1 = 6，6−5+7 = 8）" },
+  { t: "s2", q: "今天周五,“大前天的大前天的大前天的大后天的大后天的大后天的大后天的昨天”是周几?", a: "周日（净位移 +2）" },
+  { t: "s4", q: "大舅说二舅说三舅说四舅看到五舅让六舅去七舅家偷八舅放在他家里的东西，谁偷东西？", a: "六舅" },
+  { t: "s2", q: "今天周日,“明天的3天后的昨天的5天前的后天的大前天的6天后”是周几?", a: "周三（净位移 +3）" },
+  { t: "s4", q: "我坐巴士去植物园, 途中停3站:第一站上5人下2人;第二站上3人下6人;第三站上2人下1人。我坐到最后一站才下车。请问我在哪里下车?", a: "植物园\n（坐到最后一站下车，就是目的地）" },
+  { t: "s2", q: "前天周日,“明天的明天的明天的昨天的昨天的昨天的后天”是周几?", a: "周四（今天是周二，净位移 +2）" },
+  { t: "s3", q: "混合串:苹果、3、猫、7、月亮、5、雨伞、2\n问:月亮是第几个?", a: "第5个" },
+  { t: "s2", q: "今天周二,“7天后的7天前的14天后的14天前的昨天”是周几?", a: "周一（净位移 −1）" },
+  { t: "s3", q: "词串:香蕉、猫、雨伞、香蕉、鱼、猫、椅子、香蕉\n问:哪个词出现最多?", a: "香蕉，3次\n（香蕉在第1、4、8个）" },
+  { t: "s1", q: "一年中有几个月有28天?", a: "12个。每个月都有28天, 只是有的月份还有更多天。" },
+  { t: "s4", q: "“我不是不赞成他不参加\"，请问我是希望还是不希望他参加？", a: "不希望\n（不是不赞成“他不参加” = 赞成不参加）" },
+  { t: "s2", q: "昨天周二,“后天的前天的明天的大后天的昨天”是周几?", a: "周六（今天是周三，净位移 +3）" },
+  { t: "s3", q: "数字串:7、3、9、3、5、7、1\n问:第一个重复的数字是什么?", a: "3\n（3在第4个重复）" },
+  { t: "s1", q: "树上有10只鸟, 猎人开枪打死1只, 树上还剩几只?", a: "0只。枪声会把其他鸟吓飞, 被打死的那只也不在树上了。" },
+  { t: "s2", q: "今天周日,“20天前的昨天的后天的大后天的明天的15天后”是周几?", a: "周日（净位移 0）" },
+  { t: "s1", q: "小明的爸爸有三个儿子, 老大叫大毛, 老二叫二毛, 老三叫什么?", a: "小明。题目开头就说了是小明的爸爸。" },
+  { t: "s2", q: "今天周三,“前天的前天的前天的后天的后天的后天的明天”是周几?", a: "周四（净位移 +1）" },
+  { t: "s4", q: "一辆红色双层巴士载着9人从北车车站从早上7点开始 开往 目的地南天体育馆。第一站下3人上2人;第二站下1人上4人。请问巴士是什么颜色?", a: "红色" },
+  { t: "s1", q: "桌上点着3根蜡烛, 一阵风吹灭了1根, 最后桌上一共有几根蜡烛?", a: "3根。吹灭的蜡烛还在桌上, 只是不亮了。" },
+  { t: "s2", q: "今天周六,“后天的昨天的大后天的前天的明天的3天前”是周几?", a: "周六（净位移 0）" },
+  { t: "s1", q: "5个人5天做5个玩具,按这个速度,10个人10天做几个玩具?", a: "20个。每人每天做0.2个, 10人 × 10天 × 0.2 = 20" },
+  { t: "s2", q: "今天周六,“大后天的大后天的大后天的大前天的大前天的昨天”是周几?", a: "周一（净位移 +2）" },
+  { t: "s5", q: "起始4人。A站上6下1;B站上2下5;C站上7下3;D站上0下8。一共有多少人次上过车(含起始的4人)?最后车上几人?", a: "19人次上车，最后2人\n（上车：4+6+2+7+0 = 19；下车：1+5+3+8 = 17；19−17 = 2）" },
+  { t: "s2", q: "“明天的昨天的后天的前天的大后天的大前天”是周一,今天周几?", a: "周一（净位移 0，所以今天就是周一）" },
+  { t: "s1", q: "医生给你3颗药, 让你每半小时吃一颗, 吃完要多久?", a: "1小时（第一颗马上吃，第二颗半小时后，第三颗一小时后）" },
+  { t: "s2", q: "“大后天的前天的昨天的后天的明天”是周五,今天周几?", a: "周二（净位移 +3，今天 = 周五 − 3）" },
+  { t: "s1", q: "农夫有17只羊, 除了9只以外都死了, 请问还剩几只?", a: "9只" },
+  { t: "s2", q: "今天周六,“明天的明天的大前天的5天后的昨天”是周几?", a: "周二（净位移 +3）" },
+  { t: "s1", q: "你走进一间漆黑的房间, 身上只有一根火柴。房间里有煤油灯、蜡烛和炉子,你先点哪一个?", a: "火柴。不点火柴, 什么都点不着。" },
+  { t: "s2", q: "今天周一,“大前天的大前天的大后天的大后天的昨天”是周几?", a: "周日（净位移 −1）" },
+  { t: "s3", q: "词串:红、蓝、绿、蓝、黄、红、绿、蓝\n问:第一个出现重复的词是什么?", a: "蓝\n（“蓝”在第4个第一次重复）" },
+  // 从第 51 题开始继续添加……
+];
+const TOTAL = 50;
+/* ============================================== */
+
+const $ = id => document.getElementById(id);
+const KEY = "quiz-done-v1";
+let done = new Set();
+
+try { done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+function saveDone() { try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch (e) {} }
+
+function buildGrid() {
+  const grid = $("grid");
+  grid.textContent = "";
+  for (let n = 1; n <= TOTAL; n++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "num" + (done.has(n) ? " done" : "");
+    b.textContent = n;
+    b.addEventListener("click", () => openQuestion(n));
+    grid.appendChild(b);
+  }
+}
+
+function openQuestion(n) {
+  const item = QUESTIONS[n - 1] || {};
+  const s = SERIES[item.t] || {};
+  $("qno").textContent = "第 " + n + " 题" + (s.name ? " · " + s.name : "");
+  const rule = s.rule || "";
+  $("rule").textContent = rule;
+  $("ruleBox").hidden = !rule;
+  $("question").textContent = item.q || "（待填写）";
+  $("answer").textContent = item.a || "（待填写）";
+  done.add(n);
+  saveDone();
+  $("menu").hidden = true;
+  $("detail").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function showMenu() {
+  buildGrid();
+  $("detail").hidden = true;
+  $("menu").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+$("back").addEventListener("click", showMenu);
+$("reset").addEventListener("click", () => { done.clear(); saveDone(); buildGrid(); });
+
+buildGrid();
+</script>
+</body>
+</html>
