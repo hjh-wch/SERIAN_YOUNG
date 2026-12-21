@@ -85,7 +85,7 @@ summary{cursor:pointer;color:var(--accent)}
     <textarea id="transcript" placeholder="朗读后文字会出现在这里，可手动修改"></textarea>
     <div class="row" style="margin-top:12px">
       <button class="primary" id="cmpBtn">对比原文</button>
-      <span class="status">标点和空格不计入</span>
+      <span class="status">只对比文字，标点和空格不计入、不显示</span>
     </div>
     <div id="out" class="hide">
       <div class="score" style="margin-top:16px">
@@ -208,11 +208,7 @@ $('clearBtn').addEventListener('click', resetRead);
 
 /* ---------- 对比 ---------- */
 function tokenize(text){
-  const re = /\p{Script=Han}|[\p{L}\p{N}]+|[^\p{L}\p{N}]+/gu;
-  return (text.match(re) || []).map(t => {
-    const isTok = /^[\p{L}\p{N}]/u.test(t);
-    return {t, tok:isTok, n: isTok ? t.toLowerCase() : ''};
-  });
+  return (text.match(/[\p{L}\p{N}]/gu) || []).map(t => ({t, tok:true, n:t.toLowerCase()}));
 }
 function align(a, b){
   const n = a.length, m = b.length;
@@ -242,10 +238,9 @@ function compare(){
   const ops = align(o.map(x => x.n), heard.map(x => x.n));
   let S = 0, D = 0, I = 0, M = 0, p = 0;
   const box = $('result'); box.innerHTML = '';
-  const flush = () => { while(p < orig.length && !orig[p].tok){ box.appendChild(document.createTextNode(orig[p].t)); p++; } };
   ops.forEach(op => {
     if(op.k === 'i'){ I++; box.appendChild(el('ins', op.h)); return; }
-    flush(); const w = orig[p++];
+    const w = orig[p++];
     if(op.k === 'm'){ M++; box.appendChild(document.createTextNode(w.t)); }
     else if(op.k === 'd'){ D++; box.appendChild(el('del', w.t)); }
     else{
@@ -253,7 +248,6 @@ function compare(){
       const sm = document.createElement('small'); sm.textContent = op.h; s.appendChild(sm); box.appendChild(s);
     }
   });
-  flush();
   const N = o.length;
   const acc = Math.max(0, Math.round((N - S - D - I) / N * 1000) / 10);
   const pct = $('pct'); pct.textContent = acc + '%';
