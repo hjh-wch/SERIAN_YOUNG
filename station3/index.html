@@ -32,8 +32,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 button.rec.on{background:var(--bad);border-color:var(--bad);color:#fff}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.nums{display:flex;gap:10px}
-.nums button{flex:1;font-size:1.3rem;padding:12px 0;font-weight:600}
+.nums{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.nums button{font-size:1.3rem;padding:12px 0;font-weight:600}
 .nums button.cur{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .nums button.empty{opacity:.4}
 .hint{color:var(--mute);font-size:.9rem;margin:10px 0 0}
@@ -69,7 +69,7 @@ summary{cursor:pointer;color:var(--accent)}
     <div class="nums" id="nums"></div>
     <p class="hint" id="numHint">点号码选择段落。</p>
     <details id="setup" style="margin-top:14px">
-      <summary>编辑 5 个段落</summary>
+      <summary>编辑 10 个段落</summary>
       <div class="edit" id="edit"></div>
     </details>
   </section>
@@ -111,12 +111,19 @@ const store = {
 
 /* ---------- 5 个段落 ---------- */
 const sample = [
-  '清晨六点，市场已经热闹起来。卖菜的阿姨把青菜整齐地摆在摊位上，鱼贩正大声招呼客人。',
-  '下午忽然下起雨来，街上的人都加快了脚步。我坐在窗边，看着雨水沿着玻璃慢慢滑落。',
-  '', '', ''
+  '清晨的阳光洒在窗台上，窗外传来鸟儿的叫声。我泡了一杯热茶，坐在桌前，开始新一天的工作。',
+  '公园里的老人们正在打太极，动作缓慢而轻柔。孩子们在草地上奔跑，笑声在空气中回荡。',
+  '夏天的傍晚，街边的小摊亮起了灯。烤串的香味飘得很远，路过的人都忍不住停下来看一看。',
+  '图书馆里很安静，只能听见翻书的声音。他找了一个靠窗的位置，打开笔记本，认真地写了起来。',
+  '秋天到了，树叶一片片变黄，风一吹就轻轻落下。小路上铺满了金色的叶子，走上去沙沙作响。',
+  '火车缓缓驶出车站，窗外的房屋和田野不断向后退去。她靠着车窗，看着远处的山，心里充满了期待。',
+  '厨房里飘出红烧肉的香味，奶奶正在灶台前忙碌。一家人围坐在桌边，说说笑笑，等着开饭。',
+  '海边的风带着淡淡的咸味，海浪一次次拍打着沙滩。我们脱了鞋，赤脚走在柔软的沙子上。',
+  '学习是一件需要耐心的事，不能着急，也不能放弃。只要每天进步一点点，时间久了就会看到变化。',
+  '冬天的夜晚特别安静，屋外下着大雪。我们围在火炉旁，喝着热汤，聊起了小时候的故事。'
 ];
-let paras = store.get('rt_paras', sample);
-while(paras.length < 5) paras.push('');
+let paras = store.get('rt_paras10', sample);
+while(paras.length < 10) paras.push('');
 let current = -1;
 
 function renderNums(){
@@ -136,7 +143,7 @@ function renderEdit(){
     const l = document.createElement('label'); l.textContent = '段落 ' + (i + 1); l.htmlFor = 'p' + i;
     const t = document.createElement('textarea'); t.id = 'p' + i; t.value = p;
     t.addEventListener('input', () => {
-      paras[i] = t.value; store.set('rt_paras', paras); renderNums();
+      paras[i] = t.value; store.set('rt_paras10', paras); renderNums();
       if(i === current){ $('original').textContent = t.value; resetRead(); }
     });
     box.appendChild(l); box.appendChild(t);
@@ -146,7 +153,7 @@ function resetRead(){
   stopRec(); $('transcript').value = ''; base = ''; $('out').classList.add('hide'); $('recMsg').textContent = '';
 }
 function pick(i){
-  if(!paras[i].trim()){ $('numHint').textContent = '段落 ' + (i + 1) + ' 还是空的，请先在「编辑 5 个段落」里输入。'; $('setup').open = true; return; }
+  if(!paras[i].trim()){ $('numHint').textContent = '段落 ' + (i + 1) + ' 还是空的，请先在「编辑 10 个段落」里输入。'; $('setup').open = true; return; }
   current = i; renderNums(); resetRead();
   $('numHint').textContent = '段落 ' + (i + 1) + ' 已就绪，按「开始朗读」。';
   $('original').textContent = paras[i];
